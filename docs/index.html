@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Lead Desk · Charlotte Deck Builders</title>
+<link rel="icon" href="logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600&family=Roboto:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Password gate: data.enc.json is AES-GCM encrypted; the password derives the key. -->
+<div class="gate" id="gate">
+  <div class="gate-bar"><img src="logo.webp" alt="Charlotte Deck Builders"></div>
+  <div class="gate-body">
+    <form class="gate-form" id="gateForm" autocomplete="off">
+      <h1>Lead Desk</h1>
+      <p>Recent home sales across the Charlotte metro, scored for deck outreach.</p>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" required autofocus>
+      <button class="btn btn-primary" type="submit">Open dashboard</button>
+      <div class="gate-err" id="gateErr" role="alert"></div>
+    </form>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <div class="topbar">
+    <img src="logo.webp" alt="Charlotte Deck Builders">
+    <div class="title">Lead Desk<span>New-owner outreach</span></div>
+    <div class="spacer"></div>
+    <div class="meta" id="meta"></div>
+    <button class="btn" id="refreshBtn" type="button" title="Pull the latest sales directly from the county record systems">Refresh now</button>
+    <button class="btn" id="lockBtn" type="button">Lock</button>
+  </div>
+
+  <main>
+    <div class="notice" id="notice" hidden></div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="charts">
+      <div class="panel">
+        <h2>Recorded sales per day</h2>
+        <p class="cap" id="dailyCap">Last 30 days, current filters. Click a bar to filter to that day.</p>
+        <div class="chart" id="dailyChart"></div>
+      </div>
+      <div class="panel">
+        <h2>Leads by town</h2>
+        <p class="cap">Top 10, current filters. Click to filter.</p>
+        <ul class="hbars" id="townChart"></ul>
+      </div>
+      <div class="panel">
+        <h2>Leads by sale price</h2>
+        <p class="cap">Current filters.</p>
+        <ul class="hbars" id="priceChart"></ul>
+      </div>
+    </div>
+
+    <div class="filters" id="filters">
+      <div class="f"><label for="q">Search</label><input id="q" type="search" placeholder="Owner, address, parcel, zip"></div>
+      <div class="f"><label>Sold within</label>
+        <div class="seg" id="days">
+          <button type="button" data-d="7" aria-pressed="false">7d</button>
+          <button type="button" data-d="14" aria-pressed="false">14d</button>
+          <button type="button" data-d="30" aria-pressed="true">30d</button>
+        </div>
+      </div>
+      <div class="f"><label for="county">County</label><select id="county"><option value="">All</option></select></div>
+      <div class="f"><label for="town">Town</label><select id="town"><option value="">All</option></select></div>
+      <div class="f"><label for="grade">Grade</label>
+        <select id="grade"><option value="">All</option><option value="A">A only</option><option value="AB">A and B</option><option value="C">C only</option></select>
+      </div>
+      <div class="f"><label for="owner">Buyer type</label>
+        <select id="owner"><option value="">All</option><option value="Individual">Individual</option><option value="Trust">Trust</option><option value="Company">LLC / company</option></select>
+      </div>
+      <div class="f"><label for="minp">Min price</label><input id="minp" type="number" step="25000" min="0" placeholder="Any" style="min-width:100px;width:110px"></div>
+      <div class="f"><label for="maxp">Max price</label><input id="maxp" type="number" step="25000" min="0" placeholder="Any" style="min-width:100px;width:110px"></div>
+      <div class="f"><label for="status">Status</label>
+        <select id="status"><option value="">All</option><option value="new">New</option><option value="mailed">Mailed</option><option value="contacted">Contacted</option><option value="dead">Not interested</option></select>
+      </div>
+      <div class="grow"></div>
+      <button class="btn" type="button" id="resetBtn">Clear filters</button>
+    </div>
+
+    <div class="tablewrap">
+      <div class="tablehead">
+        <h2>Leads</h2><span class="count" id="count"></span>
+        <div class="spacer"></div>
+        <button class="btn" type="button" id="csvBtn">Export CSV</button>
+        <button class="btn" type="button" id="mailBtn" title="Owner name and mailing address only, for direct-mail or a skip-trace vendor">Export mailing list</button>
+      </div>
+      <div class="scroll">
+        <table id="tbl">
+          <thead><tr>
+            <th data-k="score"><button type="button">Grade</button></th>
+            <th data-k="saleDate"><button type="button">Sold</button></th>
+            <th data-k="address"><button type="button">Property</button></th>
+            <th data-k="ownerName"><button type="button">New owner · mailing address</button></th>
+            <th data-k="phone"><button type="button">Phone / email</button></th>
+            <th data-k="salePrice" class="r"><button type="button">Price</button></th>
+            <th data-k="yearBuilt" class="r"><button type="button">Built</button></th>
+            <th data-k="sqft" class="r"><button type="button">Sq ft</button></th>
+            <th data-k="acres" class="r"><button type="button">Acres</button></th>
+            <th data-k="source"><button type="button">Source</button></th>
+            <th data-k="status"><button type="button">Status</button></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>No sales match these filters.</div>
+      </div>
+    </div>
+
+    <div class="foot" id="foot"></div>
+  </main>
+
+  <aside class="drawer" id="drawer" hidden aria-label="Lead details"></aside>
+</div>
+
+<div class="tip" id="tip" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
