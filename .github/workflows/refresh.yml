@@ -5,6 +5,10 @@ on:
   schedule:
     - cron: "15 11 * * *"   # 6:15 AM Eastern (standard time)
   workflow_dispatch:
+    inputs:
+      days:
+        description: Days of sales to pull
+        default: "30"
 permissions:
   contents: write
 concurrency:
@@ -21,6 +25,7 @@ jobs:
       - name: Pull county sales and encrypt
         env:
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          DAYS: ${{ inputs.days || '30' }}
         run: node scripts/build.mjs
       - name: Commit data
         run: |
