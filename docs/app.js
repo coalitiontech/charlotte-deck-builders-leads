@@ -97,7 +97,7 @@ function fillTowns() {
 function renderMeta() {
   const g = new Date(DATA.generatedAt);
   $("#meta").innerHTML = `Updated <b>${g.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</b><br>Sales ${fmtDate(DATA.windowStart)} – ${fmtDate(DATA.windowEnd)}`;
-  const failed = DATA.sources.filter((s) => s.status !== "ok");
+  const failed = DATA.sources.filter((s) => /^Failed/.test(s.status));
   const n = $("#notice");
   if (failed.length) {
     n.hidden = false;
@@ -106,7 +106,7 @@ function renderMeta() {
   $("#foot").innerHTML = `
     <div>Sources. Every lead is a recorded deed transfer from a county's public property records. County recording lags closing by a few days, so the newest week fills in over time. Phone and email are not part of public property records: add them per lead from your own lookup or a skip-trace vendor, and scrub against the Do Not Call registry before calling.</div>
     <table><thead><tr><th>County</th><th>Dataset</th><th class="r">Leads</th><th>Status</th></tr></thead><tbody>
-    ${DATA.sources.map((s) => `<tr><td>${esc(s.county)}</td><td><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></td><td class="r num">${s.count}</td><td>${s.status === "ok" ? "OK" : esc(s.status)}</td></tr>`).join("")}
+    ${DATA.sources.map((s) => `<tr><td>${esc(s.county)}</td><td><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></td><td class="r num">${s.count}</td><td>${s.status === "ok" ? "OK" : esc(s.status)}${s.note ? `<div>${esc(s.note)}</div>` : ""}</td></tr>`).join("")}
     </tbody></table>`;
 }
 
@@ -162,7 +162,7 @@ function renderKpis(rows) {
   const a = rows.filter((l) => l.grade === "A").length;
   const occ = rows.filter((l) => l.ownerOccupied).length;
   const newc = rows.filter((l) => l.yearBuilt && l.yearBuilt >= new Date().getFullYear() - 2).length;
-  const week = rows.filter((l) => daysAgo(l.saleDate) <= 7).length;
+  const week = rows.filter((l) => l.datePrecision !== "month" && daysAgo(l.saleDate) <= 7).length;
   const worked = rows.filter((l) => ["mailed", "contacted"].includes(markOf(l.id).status)).length;
   const k = (label, value, sub) => `<div class="kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
   $("#kpis").innerHTML = [
@@ -185,7 +185,8 @@ function renderDaily(rows) {
   const days = [];
   for (let i = n - 1; i >= 0; i--) days.push(new Date(end.getTime() - i * DAY).toISOString().slice(0, 10));
   const counts = Object.fromEntries(days.map((d) => [d, 0]));
-  rows.forEach((l) => { if (l.saleDate in counts) counts[l.saleDate]++; });
+  rows.forEach((l) => { if (l.datePrecision !== "month" && l.saleDate in counts) counts[l.saleDate]++; });
+  const monthOnly = rows.filter((l) => l.datePrecision === "month").length;
   const max = Math.max(4, ...Object.values(counts));
   const step = max <= 8 ? 2 : max <= 20 ? 5 : max <= 50 ? 10 : max <= 120 ? 25 : 50;
   const top = Math.ceil(max / step) * step;
@@ -219,7 +220,7 @@ function renderDaily(rows) {
   });
   $("#dailyCap").innerHTML = S.day
     ? `Showing ${fmtDateLong(S.day)} only. <button class="linkbtn" id="clearDay">Show all days</button>`
-    : `Last ${n} days, current filters. Click a bar to filter to that day.`;
+    : `Last ${n} days, current filters. Click a bar to filter to that day.${monthOnly ? ` ${monthOnly} Cabarrus sales have a month only and are not plotted.` : ""}`;
   $("#clearDay")?.addEventListener("click", () => { S.day = ""; render(); });
 }
 
@@ -257,6 +258,11 @@ function contactCell(l) {
   if (!phone && !email) return '<span class="l2">Not in public record</span>';
   return `${phone ? `<div class="l1 num">${esc(phone)}</div>` : ""}${email ? `<div class="l2">${esc(email)}</div>` : ""}`;
 }
+const fmtMonth = (ym) => parseDay(ym + "-01").toLocaleDateString("en-US", { month: "short", year: "numeric" });
+function saleCell(l) {
+  if (l.datePrecision === "month") return `<div class="l1">${fmtMonth(l.saleMonth)}</div><div class="l2">Month only</div>`;
+  return `<div class="l1">${fmtDate(l.saleDate)}</div><div class="l2">${daysAgo(l.saleDate)}d ago</div>`;
+}
 function renderTable(rows) {
   $("#count").textContent = `${rows.length.toLocaleString()} of ${DATA.leads.length.toLocaleString()}`;
   $("#empty").hidden = rows.length > 0;
@@ -266,7 +272,7 @@ function renderTable(rows) {
     const st = markOf(l.id).status || "new";
     out.push(`<tr data-id="${esc(l.id)}" class="${S.sel === l.id ? "sel" : ""}">
       <td><span class="grade ${l.grade}">${l.grade}</span><span class="score num">${l.score}</span></td>
-      <td><div class="l1">${fmtDate(l.saleDate)}</div><div class="l2">${daysAgo(l.saleDate)}d ago</div></td>
+      <td>${saleCell(l)}</td>
       <td><div class="l1">${esc(l.address)}</div><div class="l2">${esc([l.city, l.zip].filter(Boolean).join(" "))} · ${esc(l.county)}</div></td>
       <td><div class="l1">${esc(l.ownerName || "—")}</div><div class="l2">${l.ownerOccupied ? "Lives at property" : esc(l.ownerMailing || "Mailing address not listed")}</div></td>
       <td>${contactCell(l)}</td>
@@ -325,11 +331,11 @@ function openDrawer(id) {
       </section>
       <section>
         <h4>Sale</h4>
-        ${kv([["Recorded", fmtDateLong(l.saleDate) + ` (${daysAgo(l.saleDate)} days ago)`], ["Price", money(l.salePrice)], ["Deed", esc(l.deed || "—")], ["Previous sale", l.prevSaleDate ? `${fmtDate(l.prevSaleDate)} ${parseDay(l.prevSaleDate).getFullYear()}${l.prevSalePrice ? " · " + money(l.prevSalePrice) : ""}` : "—"], ["Seller", esc(l.seller || "—")]])}
+        ${kv([["Recorded", l.datePrecision === "month" ? fmtMonth(l.saleMonth) + " (county publishes month only)" : fmtDateLong(l.saleDate) + ` (${daysAgo(l.saleDate)} days ago)`], ["Price", money(l.salePrice)], ["Deed", esc(l.deed || "—")], ["Previous sale", l.prevSaleDate ? `${fmtDate(l.prevSaleDate)} ${parseDay(l.prevSaleDate).getFullYear()}${l.prevSalePrice ? " · " + money(l.prevSalePrice) : ""}` : "—"], ["Seller", esc(l.seller || "—")], ["Sale qualifier", esc(l.saleQualifier ? l.saleQualifier.toLowerCase().replace(/^./, (c) => c.toUpperCase()) : "—")]])}
       </section>
       <section>
         <h4>Property</h4>
-        ${kv([["Parcel ID", `<span class="num">${esc(l.parcelId)}</span>`], ["Land use", esc(l.landUse || "—")], ["Year built", l.yearBuilt || "—"], ["Heated sq ft", fmtNum(l.sqft)], ["Lot", l.acres ? fmtNum(l.acres, 2) + " acres" : "—"], ["Bedrooms / baths", l.beds || l.baths ? `${l.beds ?? "—"} / ${l.baths ?? "—"}` : "—"], ["Assessed value", money(l.assessed)], ["Coordinates", l.lat ? `<span class="num">${l.lat.toFixed(5)}, ${l.lon.toFixed(5)}</span>` : "—"]])}
+        ${kv([["Parcel ID", `<span class="num">${esc(l.parcelId)}</span>`], ["Land use", esc(l.landUse || "—")], ["Year built", l.yearBuilt || "—"], ["Heated sq ft", fmtNum(l.sqft)], ["Lot", l.acres ? fmtNum(l.acres, 2) + " acres" : "—"], ["Bedrooms / baths", l.beds || l.baths ? `${l.beds ?? "—"} / ${l.baths ?? "—"}` : "—"], ["Assessed value", money(l.assessed)], ["Details", l.features?.length ? esc(l.features.join(" · ")) : "—"], ["Coordinates", l.lat ? `<span class="num">${l.lat.toFixed(5)}, ${l.lon.toFixed(5)}</span>` : "—"]])}
       </section>
       <section>
         <h4>Source</h4>
