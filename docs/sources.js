@@ -126,7 +126,7 @@ export function scoreLead(l, now = Date.now()) {
   if (SERVICE_TOWNS.includes((l.city || "").toUpperCase())) { s += 5; why.push("+5 In a listed service-area town"); }
 
   s = Math.max(0, Math.min(100, s));
-  return { score: s, grade: s >= 70 ? "A" : s >= 50 ? "B" : "C", reasons: why };
+  return { score: s, grade: s >= 80 ? "A" : s >= 65 ? "B" : "C", reasons: why };
 }
 
 /* ---------------- Normalization ---------------- */
@@ -140,7 +140,9 @@ function finalize(l) {
   const mailStreet = clean(l.mailStreet);
   l.ownerOccupied = !!mailStreet && streetKey(mailStreet) === streetKey(l.address);
   if (!l.zip && l.ownerOccupied) l.zip = l.mailZip;
-  if ((!l.city || /uninc/i.test(l.city)) && l.ownerOccupied && l.mailCity) l.city = titleCase(l.mailCity);
+  if (/^[\d\s-]*$/.test(l.city) || /uninc/i.test(l.city)) l.city = "";
+  if (!l.city && l.ownerOccupied && l.mailCity) l.city = titleCase(l.mailCity);
+  if (!l.city) l.city = `${l.county} Co. (unincorporated)`;
   l.zip = clean(l.zip).slice(0, 5);
   l.mailParts = { street: titleCase(mailStreet), city: titleCase(l.mailCity), state: clean(l.mailState).toUpperCase(), zip: clean(l.mailZip).slice(0, 10) };
   l.ownerMailing = mailStreet ? `${l.mailParts.street}, ${l.mailParts.city}, ${l.mailParts.state} ${l.mailParts.zip}`.replace(/\s+,/g, ",").trim() : "";
@@ -211,7 +213,7 @@ export const SOURCES = [
           ownerName: joinOwners(a.Owner1, a.Owner2, a.Owner3), ownerRaw: `${a.Owner1 || ""} ${a.Owner2 || ""}`,
           mailStreet: clean(`${a.MailAddr1 || ""} ${a.MailApt || ""} ${a.MailAddr2 || ""}`), mailCity: a.MailCity, mailState: a.MailState, mailZip: a.MailZip,
           yearBuilt: a.YearBuilt || null, sqft: a.FinishedSQFT || null, acres: a.deededacres || a.GISSizeAC || null,
-          assessed: a.AprTotVal || null, landUse: titleCase(a.BldgTypeDesc ? `${a.LandUseDesc} · ${a.BldgTypeDesc}` : a.LandUseDesc),
+          assessed: a.AprTotVal || null, landUse: titleCase(a.BldgTypeDesc || a.LandUseDesc),
           features: [a.subdivision && `Subdivision: ${titleCase(a.subdivision)}`, a.HOMESTEAD === "Y" ? "Homestead exemption" : ""].filter(Boolean),
           lat, lon, recordUrl: null,
         };
@@ -246,7 +248,7 @@ export const SOURCES = [
           ownerName: joinOwners(a.CURR_NAME1, a.CURR_NAME2), ownerRaw: `${a.CURR_NAME1 || ""} ${a.CURR_NAME2 || ""}`,
           mailStreet: clean(`${a.CURR_ADDR1 || ""} ${a.CURR_ADDR2 || ""}`), mailCity: a.CURR_CITY, mailState: a.CURR_STATE, mailZip: a.CURR_ZIPCO,
           yearBuilt: a.YEARBLT || null, sqft: a.SQFT || null, acres: a.gross_acre || a.mapped_acr || null,
-          assessed: a.TOTVAL || a.FMV_TOTAL || null, landUse: titleCase(a.STRUCTTYPE || a.DESC1_DESC || use),
+          assessed: a.TOTVAL || a.FMV_TOTAL || null, landUse: /CONDO|TOWN/i.test(`${a.DESC1_DESC} ${a.STRUCTTYPE}`) ? titleCase(a.DESC1_DESC || a.STRUCTTYPE) : "Single Family Residential",
           features: [a.BASEMENT && /Y|FULL|PART/i.test(a.BASEMENT) ? "Basement" : ""].filter(Boolean),
           lat, lon, recordUrl: null,
         };
