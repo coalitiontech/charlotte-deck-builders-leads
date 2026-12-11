@@ -101,7 +101,7 @@ function renderMeta() {
   const n = $("#notice");
   if (failed.length) {
     n.hidden = false;
-    n.textContent = `${failed.map((s) => s.county).join(", ")}: the county service did not respond on the last pull, so those towns may be missing. Use Refresh now to retry.`;
+    n.textContent = `${failed.map((s) => s.county).join(", ")}: the county server didn't respond on this pull, so those counties show their last saved data.`;
   } else n.hidden = true;
   $("#foot").innerHTML = `
     <div>Sources. Every lead is a recorded deed transfer from a county's public property records. County recording lags closing by a few days, so the newest week fills in over time. Phone and email are not part of public property records: add them per lead from your own lookup or a skip-trace vendor, and scrub against the Do Not Call registry before calling.</div>
@@ -255,7 +255,7 @@ const STATUS_LABEL = { new: "New", mailed: "Mailed", contacted: "Contacted", dea
 function contactCell(l) {
   const m = markOf(l.id);
   const phone = m.phone || l.phone, email = m.email || l.email;
-  if (!phone && !email) return '<span class="l2">Not in public record</span>';
+  if (!phone && !email) return '<span class="l2" title="Not part of public property records. Add it in the lead panel.">—</span>';
   return `${phone ? `<div class="l1 num">${esc(phone)}</div>` : ""}${email ? `<div class="l2">${esc(email)}</div>` : ""}`;
 }
 const fmtMonth = (ym) => parseDay(ym + "-01").toLocaleDateString("en-US", { month: "short", year: "numeric" });
@@ -376,12 +376,13 @@ async function refreshLive() {
   const n = $("#notice");
   n.hidden = false;
   try {
-    const fresh = await fetchAllLeads({ days: 30, onProgress: (msg) => (n.textContent = msg) });
+    const fresh = await fetchAllLeads({ days: 30, previous: DATA, onProgress: (msg) => (n.textContent = msg) });
     if (!fresh.leads.length && DATA.leads.length) throw new Error("No county returned data");
     DATA = fresh;
     try { localStorage.setItem(LIVE_SLOT, JSON.stringify(fresh)); } catch {}
     hydrate();
     if (!DATA.sources.some((s) => s.status !== "ok")) { n.hidden = false; n.textContent = `Refreshed from county records: ${DATA.leads.length.toLocaleString()} sales in the last 30 days.`; }
+    else n.textContent += " Some county servers only accept connections from US networks; the daily automatic refresh runs from the US and covers them.";
   } catch (e) {
     n.textContent = "Refresh failed: " + e.message + ". Showing the last saved pull.";
   }

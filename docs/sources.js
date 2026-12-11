@@ -6,7 +6,7 @@ const DAY = 86400000;
 const MIN_PRICE = 25000; // below this a deed is almost always a family/trust/refi transfer, not a purchase
 
 /* ---------------- HTTP / ArcGIS helpers ---------------- */
-async function getJSON(url, { timeout = 60000, tries = 3 } = {}) {
+async function getJSON(url, { timeout = IS_NODE ? 60000 : 25000, tries = IS_NODE ? 3 : 1 } = {}) {
   let last;
   for (let i = 0; i < tries; i++) {
     const c = new AbortController();
