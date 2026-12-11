@@ -32,37 +32,13 @@ async function stats(url, where, field) {
   try { const d = JSON.parse(s.txt); console.log("\n### STATS", field, (d.features || []).map((f) => f.attributes[field] + "=" + f.attributes.n).join(" | ").slice(0, 2500)); } catch { console.log("stats fail", s.status); }
 }
 const W = (f) => `${f} >= DATE '${since}'`;
-
-// Mecklenburg
-const MO = "https://meckgis.mecklenburgcountync.gov/server/rest/services/TaxParcel_Camaownershipvalues/FeatureServer/0";
-const MC = "https://meckgis.mecklenburgcountync.gov/server/rest/services/TaxParcel_camadata/FeatureServer/0";
-await sample(MO, W("dte_dateofsale"), "*", 3, { orderByFields: "dte_dateofsale DESC" });
-await sample(MC, W("saledate"), "*", 3, { orderByFields: "saledate DESC" });
-await stats(MC, W("saledate"), "landuse_description");
-await stats(MC, W("saledate"), "validsale");
-await stats(MC, W("saledate"), "typeofdeed");
-await stats(MC, W("saledate") + " AND saleprice > 0", "city");
-await dir("https://meckgis.mecklenburgcountync.gov/server/rest/services/CamaDataTables/FeatureServer");
-// Union live
-for (const f of ["Property_Tax_Live", "LandRecordsPro", "Hosted"]) await dir("https://gis.unioncountync.gov/server/rest/services/" + f);
-// Iredell
-const IR = "https://maps.iredellcountync.gov/server/rest/services/Data/TaxSQL_Parcels/FeatureServer/0";
-await sample(IR, "Sale_Yr=2026", "PIN,Name,DeedDate,Sale_Date,Sale_Yr,Sales_Price,QualifiedCode,Land_Use_Code,Building_Use,AYB,Actual_Heated_Area,HouseNumber,STREET,STYPE,CityLocationDescription,ADD1,CITY,ZIP,Jan1Own1", 5, { orderByFields: "DeedDate DESC" });
-await stats(IR, "Sale_Yr=2026", "Sale_Date");
-// Cabarrus
-await dir("https://location.cabarruscounty.us/arcgisservices/rest/services/OpenData/Tax_Parcel/MapServer");
-await dir("https://location.cabarruscounty.us/arcgisservices/rest/services/OpenData/Tax_Parcels/MapServer");
-await sample("https://location.cabarruscounty.us/arcgisservices/rest/services/OpenData/Tax_Parcels/MapServer/1", "SaleYear=2026 AND SaleMonth>=11", "*", 2);
-await fields("https://location.cabarruscounty.us/arcgisservices/rest/services/OpenData/Addresses/MapServer/0");
-await dir("https://location.cabarruscounty.us/arcgisservices/rest/services");
-// Gaston alternates
-for (const u of ["https://gis.gastongov.com/publicgis/rest/services", "https://gis.gastongov.com/arcgis/rest/services", "https://gis.gastongov.com/server/rest/services", "https://gis.gastongov.com/"]) await dir(u);
-const hs = await get("https://hub.arcgis.com/api/v3/search?q=" + encodeURIComponent("gaston county parcels") + "&page[size]=15");
-try { console.log("\n### HUB gaston", JSON.parse(hs.txt).data.map((d) => d.attributes.name + " | " + d.attributes.url + " | " + d.attributes.modified).join("\n")); } catch { console.log("hub fail", hs.status); }
-const hl = await get("https://hub.arcgis.com/api/v3/search?q=" + encodeURIComponent("lincoln county nc parcels") + "&page[size]=15");
-try { console.log("\n### HUB lincoln", JSON.parse(hl.txt).data.map((d) => d.attributes.name + " | " + d.attributes.url + " | " + d.attributes.modified).join("\n")); } catch { console.log("hub fail", hl.status); }
-// York
-const YK = "https://services1.arcgis.com/2AGLxyiJoNiVHKwq/arcgis/rest/services/Parcels/FeatureServer/0";
-await sample(YK, W("DateSold") + " AND SalePrice > 0", "*", 2, { orderByFields: "DateSold DESC" });
-await stats(YK, W("DateSold") + " AND SalePrice > 0", "LandUseDesc");
-await stats(YK, W("DateSold") + " AND SalePrice > 0", "MuniTaxDist");
+await dir("https://gis.unioncountync.gov/server/rest/services/Property_Tax_Live/Parcels/MapServer");
+for (const i of [0,1,2,3]) await fields("https://gis.unioncountync.gov/server/rest/services/Property_Tax_Live/Parcels/MapServer/" + i);
+await dir("https://gis.unioncountync.gov/server/rest/services/ParcelCentroids/MapServer");
+await fields("https://gis.unioncountync.gov/server/rest/services/ParcelCentroids/MapServer/0");
+await fields("https://location.cabarruscounty.us/arcgisservices/rest/services/OpenData/Tax_Parcel/MapServer/0");
+await dir("https://location.cabarruscounty.us/arcgisservices/rest/services/parcel_data");
+await dir("https://location.cabarruscounty.us/arcgisservices/rest/services/DataExplorerSearch/FeatureServer");
+await fields("https://location.cabarruscounty.us/arcgisservices/rest/services/DataExplorerSearch/FeatureServer/0");
+await fields("https://meckgis.mecklenburgcountync.gov/server/rest/services/CamaDataTables/FeatureServer/5");
+await sample("https://meckgis.mecklenburgcountync.gov/server/rest/services/CamaDataTables/FeatureServer/5", "1=1", "*", 2);
